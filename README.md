@@ -35,7 +35,8 @@ The dataset comes from original field and image-analysis measurements on 24 indi
 ├── .gitignore
 ├── LICENSE
 ├── README.md
-└── requirements.txt
+├── requirements.txt
+└── run_pipeline.py           # Runs all notebooks in order
 ```
 
 Each notebook reads its inputs from `data/processed/` (written by the previous notebook) and exports its own output there, so the pipeline runs end-to-end in numeric order.
@@ -88,10 +89,10 @@ Total surface area for each frond was quantified using **ImageJ** through standa
 |---|----------|---------------|-----------------|
 | 01 | **Data Cleaning** | Standardizes column names/types and runs three validation checks (ID uniqueness, referential integrity between datasets, aggregate vs. row-level consistency). Confirms H15's missing data is a complete individual-level gap, and traces H19's discrepancy back to a data-entry error, corrected against original field records. | Data auditing, cross-dataset validation |
 | 02 | **Total Sori Imputation** | Imputes H15's missing total sori count. Distribution diagnostics (skewness, Shapiro-Wilk) justify Spearman over Pearson correlation. Compares OLS vs. Theil-Sen regression; Cook's distance and leverage analysis reveal a high-influence individual (H13) that shifts OLS coefficients by 30–50%, motivating the more robust Theil-Sen estimator for the final imputation. | Shapiro-Wilk, Spearman + Bonferroni, Cook's distance/leverage, **Theil-Sen regression** |
-| 03 | **Spatial Distribution Imputation** | Imputes *how* H15's sori are distributed along the  frond, not just the total. After Benjamini-Hochberg correction across 20 simultaneous tests, no  morphometric predictor for curve shape survives at the original 5-point resolution; a sensitivity  check at finer resolution (n=10) surfaces a handful of significant point-position correlations,  but confined to a narrow zone of the curve, not enough to support regression. Implements a  weighted KNN-donor method instead (K=9, selected via leave-one-out cross-validation), validated  per-individual (mean Pearson r = 0.784). | Benjamini-Hochberg correction, weighted KNN-donor imputation, leave-one-out cross-validation |
-| 04 | **Sori Density Engineering** | Tests whether larger fronds pack sori more densely, or just proportionally more. After Bonferroni correction, no density relationship survives; a complementary log-log allometric regression (b ≈ 0.55–0.56) cannot rule out isometric growth. A sensitivity check excluding the imputed H15 (Section 5.4) confirms the allometric exponent is stable regardless of its inclusion. | Pearson/Spearman + Bonferroni, allometric scaling, Theil-Sen robustness check |
+| 03 | **Spatial Distribution Imputation** | Imputes *how* H15's sori are distributed along the frond, not just the total. After Benjamini-Hochberg correction across 20 simultaneous tests, no morphometric predictor for curve shape survives at the original 5-point resolution; a sensitivity check at finer resolution (n=10) surfaces a handful of significant point-position correlations,  but confined to a narrow zone of the curve, not enough to support regression. Implements a weighted KNN-donor method instead (K=9, selected via leave-one-out cross-validation), validated per-individual (mean Pearson r = 0.784). A baseline check shows most of that fit comes from the bell shape all fronds share: a plain average of all donors already reaches 0.761, so morphometric matching adds only a little. | Benjamini-Hochberg correction, weighted KNN-donor imputation, leave-one-out cross-validation, baseline comparison |
+| 04 | **Sori Density Engineering** | Tests whether larger fronds pack sori more densely, or just proportionally more. After Bonferroni correction, no density relationship survives; a complementary log-log allometric regression (b ≈ 0.55–0.56) cannot rule out isometric growth. A sensitivity check excluding the imputed H15 (Section 5.4) confirms the allometric exponent is stable regardless of its inclusion. Sori count is treated as a countable trait, not as reproductive output. | Pearson/Spearman + Bonferroni, allometric scaling, Theil-Sen robustness check |
 | 05 | **Frond Shape Factor** | Derives a species-characteristic coefficient K so leaf area can be estimated as `K · length · width`, without image analysis. Two estimation methods (ratio-average, no-intercept regression) converge closely (K ≈ 0.49–0.50). | No-intercept OLS vs. ratio-average, error analysis with photographic validation of outliers |
-| 06 | **Sori Estimation via Reduced Sampling** | Validates estimating an individual's total sori count from a small number of sampled rows instead of the typical 60–100, using numerical integration. A resolution sensitivity check (5 vs. 9 points) shows the accuracy gain is not statistically significant (Wilcoxon signed-rank test), so the final method is chosen for robustness: the trapezoidal rule at n=9, which cannot overshoot sharp sori peaks the way Simpson's rule can. | Simpson's rule, trapezoidal rule, hybrid averaging, Wilcoxon signed-rank test |
+| 06 | **Sori Estimation via Reduced Sampling** | Validates estimating an individual's total sori count from a small number of sampled rows instead of counting every row of the fertile zone (29–62 rows in this sample), using numerical integration. Going from 5 to 9 sampled points lowers the error for most individuals (paired Wilcoxon: p=0.003 for the trapezoidal rule). At 9 points the three methods do not differ significantly on typical error, so the final choice rests on worst-case behavior: the trapezoidal rule, which cannot overshoot sharp sori peaks the way Simpson's rule can. | Simpson's rule, trapezoidal rule, hybrid averaging, Wilcoxon signed-rank test |
 
 
 
@@ -107,7 +108,7 @@ Total surface area for each frond was quantified using **ImageJ** through standa
 
 - **Allometric scaling**: log-log regression to test isometric vs. non-isometric growth.
 
-- **Numerical integration**: A 9-point reduced-sampling protocol (trapezoidal rule) estimates total sori count with ~4.5% median error, potentially reducing the fieldwork needed per individual by roughly 85–90%.
+- **Numerical integration**: A 9-point reduced-sampling protocol (trapezoidal rule) estimates total sori count with ~4.5% median error, counting about 80% fewer rows for a typical frond (9 rows instead of a median of 47).
 
 
 
@@ -117,7 +118,7 @@ Across the six notebooks, three threads tie the project together:
 
 1. **Frond size and total sori count are related, but not simply.** Sori count correlates moderately with all four morphometric predictors tested (frond length, width, leaf area, and pinna-row count; Spearman rho 0.56–0.67, notebook 02). Leaf area, despite combining length and width, is not the strongest predictor, likely because it carries additional measurement noise from digitization (ImageJ) and individual shape variability that isn't directly tied to reproductive output.
 
-2. **Sori are not distributed proportionally to size once density is considered.** Normalizing sori count by leaf area (notebook 04) reveals a directional trend, larger fronds show lower sori density, and an allometric exponent (b≈0.55) suggestive of negative allometry, but neither result is statistically confirmed at this sample size. This is the project's most open-ended finding, and the one most worth revisiting with a larger sample. This result also holds when the imputed individual (H15) is excluded (Section 5.4), confirming it is not an artifact of that imputation.
+2. **Sori are not distributed proportionally to size once density is considered.** Normalizing sori count by leaf area (notebook 04) reveals a directional trend, larger fronds show lower sori density, and an allometric exponent (b≈0.55) suggestive of negative allometry, but neither result is statistically confirmed at this sample size. This is the project's most open-ended finding, and the one most worth revisiting with a larger sample. This result also holds when the imputed individual (H15) is excluded (notebook 04, Section 5.4), confirming it is not an artifact of that imputation.
 
 3. **Two field-friendly shortcuts came out of understanding the data's structure well enough to simplify it.** The shape factor (K≈0.50, notebook 05) estimates leaf area from two linear measurements instead of image analysis; the reduced-sampling protocol (notebook 06, 9 points via the trapezoidal rule) estimates total sori count from a fraction of the rows a full count would require. Neither was the original goal, both are practical byproducts of the deeper analysis.
 
@@ -151,6 +152,8 @@ conda activate helechos_env
 pip install -r requirements.txt
 jupyter notebook notebooks/01_data_cleaning.ipynb
 ```
+
+To run the whole pipeline without opening Jupyter, use `python run_pipeline.py`. It executes the notebooks in order and saves their outputs in place; `--from 4` starts at notebook 04.
 
 
 ## Author
