@@ -1,4 +1,4 @@
-# 🌿 Reproductive Biology of *Nephrolepis* sp.: A Morphometric and Statistical Analysis
+# 🌿 Reproductive Biology of *Nephrolepis* sp. : A Morphometric and Statistical Analysis
 
 *A data science case study on fern reproductive biology, from raw field data to a validated, reusable field-sampling method.*
 
