@@ -67,7 +67,7 @@ All measurements come from 24 individual plants of *Nephrolepis* sp. growing at 
 
 
 ### 1. Primary Biological Data
-A total of 24 individual fronds (`H01`–`H24`) were photographed under controlled laboratory settings to assess overall morphology and row-level sori distribution along the fertile zone.
+A total of 24 individual fronds (`H01`–`H24`) were photographed under a standardized manual setup (flat against a white background with a scale line, minimizing shadows) to assess overall morphology and row-level sori distribution along the fertile zone.
 
 | Representative Frond Sample (`H03`) | Fertile Zone Detail — Sori Rows (`H01`) | Representative Frond Sample (`H14`) |
 | :---: | :---: | :---: |
